@@ -1,1 +1,1 @@
-{"engines":{"node":">=22"},"name":"teleglance-backend","private":true,"scripts":{"start":"node src/server.mjs","test":"node --test test/*.mjs"},"type":"module","version":"0.1.0"}
+{"engines":{"node":">=22"},"name":"teleglance-backend","private":true,"scripts":{"start":"node src/server.mjs","test":"node --test test/*.mjs","test:all":"npm test && npm run test:eval && npm run test:holdout","test:eval":"node test/eval-set.mjs","test:holdout":"node test/eval-holdout.mjs","test:report":"node test/eval-report.mjs"},"type":"module","version":"0.1.0"}

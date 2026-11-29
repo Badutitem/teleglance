@@ -1,6 +1,6 @@
-# TeleGlance — your Telegram backlog in one glance on Even G2
+# Iris — your Telegram backlog in one glance on Even G2
 
-TeleGlance turns a noisy Telegram backlog into a **3-line glance** on the Even
+Iris turns a noisy Telegram backlog into a **3-line glance** on the Even
 G2 smart glasses — counts by urgency plus the one line that matters — and lets
 you answer that message with **a single tap on an AI-drafted reply**, without
 touching your phone.
@@ -89,7 +89,7 @@ Backend tests: `cd backend && npm test` (scoring, drafts, digest shape).
 3. The official `even-realities/evenhub-templates` minimal template, used as
    the scaffold for `app/` (open source, by Even Realities).
 
-All TeleGlance code was written Nov 23–29, 2026, inside the hackathon window.
+All Iris code was written Nov 23–29, 2026, inside the hackathon window.
 
 ## Feature requests for the APIs we used (hackathon deliverable)
 

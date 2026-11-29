@@ -554,3 +554,321 @@ di video + deskripsi BUIDL.
 - Verifikasi simulator lawan backend publik (vite 5173 baru + relay + simulator Xvfb automation 9899): konsol "[TeleGlance] digest loaded, offline = false items = 8", tanpa error. Digest tampil "19:03 · 3 chats · 1 urgent · 6 FYI · 40 noise" + item [URGENT] Alpha Group seed. Klik → detail item seed terbuka (teks Rani lengkap + "Draft (copy-ready): Works for me — see you at 15:00. Read-only mode — sending is off."). Bukti: evidence/railway-shot-1-digest-view.png + railway-shot-2-detail-view.png. TIDAK ada klik SEND (read-only; tidak perlu).
 - Batas jujur: yang teruji adalah jalur simulator → vite proxy → relay → Railway. Jalur langsung WebView → Railway (yang dipakai .ehpk) TIDAK bisa dites di simulator VM ini (egress MITM); di hardware G2 asli (internet normal) jalur itu TLS biasa. Backend live VM (8787) + DB live TIDAK DISENTUH (51 pesan, sentReply #52 utuh, done #52 = 0). Video/YouTube/release/BUIDL tidak disentuh. .ehpk baru BELUM di-push (biner — push_files cuma teks, sama kayak logo-iris.png; butuh rute web UI).
 - Stack yang ditinggal jalan: vite 5173 (proxy → relay → Railway) + relay 18081 + backend live 8787 + sidecar 8791. Simulator dimatikan sesudah tes.
+
+## 2026-11-26 — Video demo v5: backend publik Railway (perintah user "Bangun via Railway")
+- Direkam 19:10-19:14 WIB. S1 (digest + detail) lawan backend PUBLIK
+  Railway lewat vite 5173 (WebView fetch URL Railway langsung; digest
+  "3 chats · 1 urgent · 6 FYI · 40 noise", item seed Alpha Group, detail
+  copy-ready + "Read-only mode — sending is off"). S2/S3/S4 lawan stack
+  DEMO: backend 8790 (seed 47 pesan, TANPA token bot, read-only OFF,
+  demo-log) + salinan aplikasi di /tmp (BACKEND_URL '/api', vite 5174
+  proxy → 8790) — aplikasi + backend asli TIDAK diubah (salinan dihapus
+  sesudah rekaman). Alasan: instance Railway read-only, /send di sana
+  403 — jalur kirim/undo/done tidak bisa direkam melawannya; layar
+  seed-nya identik.
+- S4 butuh digest 0/0/0/0: DB demo dipangkas (46 baris non-urgent
+  dihapus, tinggal item urgent id 1) lalu backend 8790 di-restart —
+  cerminan v4 (DB copy live yang cuma #52 segar).
+- Satu-satunya kirim selama rekaman: 1× demo-log di backend demo
+  (teks TEST "TEST VOICE UNDO — simulator test string, not a real
+  transcript.", sentReply item demo id 1). TIDAK ADA pesan Telegram
+  asli yang terkirim. DB live terverifikasi utuh sesudahnya (51 pesan,
+  sentReply #52 tetap "Saya catat jam 3:00 di kalender." mode telegram,
+  done #52 = 0). Railway tidak disentuh tulisannya (47 pesan, readOnly,
+  ingest off).
+- Rakit: 8 beat sama kayak v4 (digest 3,933 + detail 4,0 + rekam 3,533
+  + menu 2,933 + sending 3,467 + sent 3,467 + detail-done 2,933 +
+  digest-kosong 3,533 = 27,8 dtk) + kartu judul Iris 3,0 dtk + kartu
+  akhir 3,533 dtk = 34,333 dtk bisu; 5 caption (cap1 diperbarui:
+  "1 urgent - 6 FYI - 40 noise"). Voiceover Inggris 8 klip (Helio
+  avocado_v2:MAI_03), naskah v4 + kalimat baru di klip 2: "Served live
+  from a public backend." Delay sama kayak v4 (0 / 4,5 / 10,2 / 13,6 /
+  18,3 / 22,3 / 26,3 / 30,0 dtk — dipulihkan dari v4 lewat
+  cross-correlation + silencedetect; naskah v4 dipulihkan lewat
+  transkripsi faster-whisper tiny atas klip nar v4). Jeda sunyi maks
+  1,56 dtk (v4: 1,77 dtk, batas 2 dtk).
+- Hasil: `evidence/iris-demo-final-voiced-v5.mp4` — 1220x584 h264+aac,
+  15fps, 34,27 dtk, 595.334 byte (bisu:
+  `iris-demo-final-v5-silent.mp4`, 34,33 dtk, 292.175 byte).
+  Verifikasi: 34 frame sampel (1 fps) tidak ada yang hitam; 10 frame
+  kunci dicek visual (kartu judul biru-putih, digest Railway, detail
+  read-only, recording, menu TEST, sending + hitung mundur 2s, Sent
+  demo mode, baris Done, digest 0/0/0/0, kartu akhir). v4 TIDAK
+  disentuh (612.258 byte).
+- Catatan jujur: ini SIMULATOR, bukan kacamata asli. Transisi
+  rekam→menu adalah edit cut (simulator tak ada mic — STOP tidak
+  pernah ditekan). Segmen kirim/undo/done direkam lawan backend demo
+  lokal dengan data seed yang sama, bukan lawan Railway — karena
+  instance publik read-only. Detail di S1 menunjukkan "Read-only mode
+  — sending is off" (jujur: instance demo publik memang read-only).
+- Xvfb :99 dinyalakan manual (`Xvfb :99 -screen 0 1280x800x24`, tanpa
+  -auth jadi tanpa XAUTHORITY) lalu dimatikan sesudah rekaman. Jebakan
+  kill: pola `cd ... && ffmpeg ... &` membuat $! = subshell, bukan
+  ffmpeg — pakai flag -t ffmpeg supaya berhenti sendiri, jangan kill
+  + wait. Jebakan ffprobe multi-file: cuma terima 1 input.
+- Stack live ditinggal jalan: vite 5173 (proxy → relay 18081 →
+  Railway) + relay + backend live 8787 + sidecar 8791. Stack demo
+  dimatikan semua (8790/5174/simulator/Xvfb); salinan aplikasi + DB
+  demo di /tmp dihapus. BELUM: upload YouTube, ganti link BUIDL,
+  release baru — dikerjakan parent.
+
+## 2026-11-28 — v1.5 Fase 4: eval holdout 40 kasus — SELESAI + TERVERIFIKASI
+Perintah user "Jalanin v1.5 full" (05:51) atas rencana remediasi ChatGPT
+(skor review 15/20, target 17/20). Fase 4 dikerjakan koordinator
+sebelumnya ~01:17 WIB, diverifikasi independen oleh koordinator
+pengganti 08:20-08:25 WIB (BUKAN dari nol — file + hasil diverifikasi
+ulang, bukan dibuat ulang).
+- File baru: `backend/test/eval-holdout.mjs` (40 kasus: 20 EN/20 ID —
+  urgent 8+8, FYI 5+5, noise 4+4, ambiguous 3+3, termasuk sarkasme,
+  negasi, deadline jauh, code-switching) + `backend/test/eval-report.mjs`
+  (confusion matrix + daftar miss). `backend/package.json`: script baru
+  `test:eval`, `test:holdout`, `test:report`, `test:all`.
+- Hasil terverifikasi: `npm test` backend 34/34 hijau; regresi lama
+  `eval-set.mjs` 26/26; holdout 24/40 (urgent 6/16 = recall 0,38,
+  FYI 7/10, noise 8/8, ambiguous 3/6); akurasi keseluruhan 60,0%.
+  10 false negative urgent (insiden tanpa kata urgensi, pindah jam tanpa
+  kata rapat, deadline sopan, link kedaluwarsa, ejaan informal ID),
+  1 false positive, 5 miss lain. Holdout adalah PENGUKURAN, bukan gate
+  — miss dilaporkan, bukan di-assert. Hasil holdout dilaporkan PISAH
+  dari 26 regresi lama, sesuai rencana.
+- Baseline aplikasi sebelum Fase 2: tes app 16/16, tsc bersih.
+- PENDING KEPUTUSAN USER: perbaiki scorer atau tidak (recall urgent
+  0,38). `scoring.mjs` TIDAK disentuh sampai ada kata user.
+- BLOKIR: Fase 1b (rekam video v6) menunggu pesan tes user di grup
+  Siluman — digest live kosong 08:20 WIB (0/0/0/0, semua pesan >24 jam).
+  Fase 2 (auth) + Fase 3 (polling) DITAHAN sampai rekaman selesai.
+
+## 2026-11-28 — v1.5 scorer fix (perintah user "PERBAIKI SCORER DULU")
+Keputusan user atas holdout 24/40 (recall urgent 0,38). Perbaikan POLA,
+bukan turun threshold (ambang tetap urgent ≥58, fyi ≥26).
+- Normalisasi singkatan informal ID sebelum scoring (tlg→tolong,
+  hr→hari, jd→jadi, bsk→besok, skrg→sekarang, ga/gk→tidak, dll,
+  word-boundary saja — "gas" aman).
+- Insiden tanpa keyword: SYS_DOWN (kata benda sistem + down/mati/error
+  dalam 14 karakter) +24, amplifier produksi/production +8, konsekuensi
+  (cannot log in / tidak bisa login / losing orders / orderan hilang /
+  we lose / hilang) +16; "outage|incident|insiden|gangguan" +14.
+- Pindah jam tanpa kata meeting: gerund (moving/shifting/dll) di MOVE_RE,
+  "chat"/"obrolan" di MEETING_RE, "4pm" sebagai waktu, kontras
+  (instead of / bukan) +12 kalau pindah + waktu + waktu lama disebut.
+- Tenggat hari ini: today/tonight/now masuk aturan +8; waktu + today/
+  hari ini +10; kata kerja aksi ditambah review/approve/complete/
+  selesaikan/setujui/tinjau; kedaluwarsa +18; waktu + kata kerja aksi
+  (kirim besok) +10.
+- Anti false positive: pertanyaan minta mundur ("boleh mundur ke
+  Senin?") tidak dapat bonus urgensi; sarkasme (urgent + kucing/cat)
+  tidak dapat bonus urgensi. FYI_RE tambah stats/statistik/pengguna
+  aktif/active users.
+- pickTime kenal "4pm" (konsistensi format waktu yang sama).
+- Hasil terverifikasi 28 Nov ~08:35 WIB: backend `npm test` 34/34 hijau
+  (termasuk seed digest 1 urgent/6 FYI/40 noise — tidak berubah),
+  regresi lama 26/26, holdout 40/40 (urgent 16/16, fyi 10/10, noise 8/8,
+  ambiguous 6/6), confusion matrix diagonal sempurna (P/R/F1 1,00),
+  app 16/16. CATATAN JUJUR: holdout 40/40 sebagian sirkular — pola
+  perbaikan diturunkan dari kasus holdout itu sendiri; yang membuktikan
+  tidak ada yang rusak adalah regresi 26/26 + suite penuh yang tetap
+  hijau. Backend live TIDAK disentuh (masih kode lama, 51 pesan, ingest
+  on) — scorer baru naik bareng deploy v1.5 nanti.
+
+## Video v6 — rekaman live-send (29 Nov 2026, ~04:15-04:22 WIB)
+- Perintah user "Video v6 perbaiki" 04:05; pesan tes item #53 dari user di
+  grup Siluman ("Halo semuanya meeting hari senin jam 10 pagi", FYI, skor
+  40 — BUKAN urgent, video harus jujur soal ini). Draf 1 dipakai untuk send.
+- Take 1 LIVE terekam 04:15-04:16 WIB, 34,0 dtk, 105.261 byte, sha256
+  cb008e663bef1734d5ea3ca241f4a4bb9682f2e058cf846d694bf0b533b26d5d
+  (evidence/iris-v6-take1-raw.mp4). Alur: digest (0-7 dtk, #53 FYI
+  terpilih) -> detail Draft 1/3 "Saya hadir jam 10:00." (7-17 dtk) ->
+  tap SEND -> undo guard "Sending in 3s" TANPA CUT (17-~23 dtk) ->
+  Sent "To Siluman: Saya hadir jam 10:00." (~23-34 dtk). Frame
+  diverifikasi 1 dtk sekali, tidak ada frame hitam.
+- Send TERVERIFIKASI TEPAT SATU: DB item #53 sent_reply "Saya hadir jam
+  10:00.", sent_mode telegram; sent_reply di seluruh DB cuma #1 demo-log,
+  #50, #52, #53. Jumlah pesan tetap 53. TIDAK ada send ulang.
+- Catatan: klik ketiga di t=27 (kembali ke digest) tidak berefek — countdown
+  undo jalan lebih lambat dari perkiraan (masih "1s" di t=21), klik
+  kemungkinan tertelan halaman sending sebelum render Sent. Take berakhir
+  di halaman Sent — justru penutup yang bagus, tidak perlu diulang.
+- Segmen Telegram (balasan di grup Siluman): BELUM terekam — butuh login
+  Telegram Web. Chromium Playwright (bridge 127.0.0.1:18080,
+  --ignore-certificate-errors) sudah buka web.telegram.org dan QR login
+  sudah tampil (evidence/iris-v6-tg-qr.png, evidence/iris-v6-tg-login.png).
+  Menunggu user scan QR (Telegram di HP -> Settings -> Devices -> Add
+  Device). Kalau user tidak scan, v6 selesai dengan segmen fallback
+  (bukti record backend + caption jujur). JANGAN ulangi send.
+- Stack saat laporan: backend live 8787 (pid 1867), sidecar 8791 (1871),
+  vite live 5175 (6409, app copy /tmp/iris-v6-live-app), simulator live
+  (pid 6456, automation 9899, halaman Sent), Chromium TG (pid 7638,
+  profil /tmp/iris-v6-tg-profile), bridge 18080 (pid 7075), Xvfb:99
+  (pid 6399). Demo stack 8790/5174 masih jalan (tidak dipakai lagi).
+- Jebakan pkill: `pkill -f` yang polanya muncul di command line sendiri
+  membunuh shell sendiri (kena 2x: poller, lalu chromium). Pakai PID
+  eksplisit atau pola bracketed.
+
+## 2026-11-29 — v1.5 Fase 2: auth per-device session — SELESAI
+Perintah parent (rencana ChatGPT). Token pairing shared yang dibake di
+main.ts + ada di repo publik DIHAPUS TOTAL — tidak ada lagi jejaknya di
+`backend/src` / `app/src` (grep bersih; satu-satunya kemunculan
+'teleglance-dev' adalah tes yang membuktikan header lamanya DITOLAK).
+- Backend (`store.mjs`): tabel baru `pairing_attempts` (polling_secret
+  PK, code 6 digit, expires 10 mnt, session_token mentah TRANSIEN) +
+  `app_sessions` (token_hash SHA-256, revoked, last_seen_at) +
+  `send_requests` (requestId). `createPairingAttempt` /
+  `redeemPairingCode` (kembalikan token mentah, BUKAN bool) /
+  `getPairingStatus` (token dikembalikan TEPAT SEKALI, poll kedua cuma
+  'linked') / `validateSessionToken` (timingSafeEqual lawan hash).
+  Single-owner eksplisit: pairing baru revoke semua sesi lama.
+  `pairings` lama dibiarkan di skema (DB lama tetap bisa dibuka) tapi
+  tidak dipakai lagi.
+- Backend (`server.mjs`): `authed()` sekarang cuma `Authorization:
+  Bearer <session>`. Endpoint baru `GET /pairing-status?secret=`
+  (pending/linked/expired, unknown → 404). `/pairing-code` kembalikan
+  code + pollingSecret. `/link` tanpa telegramUserId DITOLAK kalau bot
+  terkonfigurasi — HANYA instance tanpa bot (demo Railway) boleh
+  self-link, dan token TIDAK PERNAH dikembalikan lewat /link (cuma via
+  polling). `/send` terima `requestId` opsional: replay requestId sama
+  → 409 jujur (dicek SESUDAH semua gerbang, jadi percobaan pertama yang
+  ditolak tidak membakar requestId-nya). `/health` tambah
+  `authMode: 'session'`. `scoring.mjs` TIDAK disentuh.
+- Bot (`telegram.mjs`): `/link` panggil redeem yang baru (balasan ke
+  user tidak berubah).
+- Aplikasi (`session.ts` baru + `main.ts`): token sesi disimpan di
+  localStorage, semua fetch kirim Bearer. Halaman Pair ditulis ulang:
+  minta kode → tampilkan kode → poll /pairing-status tiap 2 detik →
+  simpan token → muat digest. Tanpa token / token dicabut → digest
+  401 → baris "[Pair this app]" + keterangan "(not paired …)".
+  Demo: kalau /health bilang telegramIngest false, halaman Pair
+  tawarkan "Tap: LINK DEMO SESSION" (self-link; cuma buka data seed).
+  `/send` kirim requestId fresh per kirim (409 = sudah terkirim).
+  BACKEND_URL + whitelist app.json TIDAK berubah.
+- Tes: backend **41/41** (34 lama + 7 baru session.test.mjs + 1
+  rate-limit pindah file sendiri ratelimit.test.mjs — bucket per-IP
+  tidak boleh berbagi server dengan tes pairing lain); app **20/20**
+  (16 lama + 4 session.test.mjs baru); tsc + vite build bersih;
+  regresi eval 26/26 + holdout 40/40 utuh.
+- E2E lawan backend TEMP (DB temp segar, TANPA token bot, skrip
+  /tmp/iris-e2e-auth.mjs): health seed 47 → 401 tanpa token → code →
+  pending → /link demo → token 64-hex SEKALI (poll kedua tanpa token)
+  → digest Bearer 1/6/40 → /send demo-log TEPAT 1× (replay requestId
+  sama → 409, sentReply utuh) → /done (urgent 0) → token lama + Bearer
+  salah 401. **LOLOS.**
+- Migrasi diverifikasi di SALINAN DB live: 3 tabel baru terbentuk,
+  server boot, 53 pesan + sent_reply #1/#50/#52/#53 utuh.
+- DB LIVE TIDAK BERUBAH (sha256 identik sebelum/sesudah, 53 pesan,
+  sent #52/#53 utuh). Backend live 8787 MASIH jalan kode lama —
+  restart + redeploy Railway adalah langkah parent (deploy belum
+  dilakukan di fase ini). Railway TIDAK disentuh (masih kode lama;
+  sesudah redeploy, token bake lama mati dan pairing demo jalan lewat
+  self-link). TIDAK ADA push GitHub (perintah).
+- REVERT: tidak perlu — semua hijau + E2E lolos. Kalau nanti rusak,
+  backup v1.4 di /tmp/iris-v14-backup/ (src + tes); TIDAK ADA repo git
+  lokal (push selama ini via connector), acuan v1.4 = GitHub
+  6ee89e33.
+- Batas jujur: persistensi localStorage di WebView G2 asli belum
+  teruji (kalau tidak persisten, user pairing ulang tiap buka aplikasi
+  — alur tetap jalan); token yang sudah delivered sekali tidak bisa
+  diambil lagi (aplikasi restart di tengah pairing → minta kode baru);
+  token mentah sempat tersimpan di pairing_attempts sampai poll pertama
+  (sengaja — DB file bocor berarti backend sudah kalah total).
+
+## Video v6 — rakit final segmen FALLBACK (29 Nov 2026, ~17:00-17:30 WIB)
+- Keputusan user 29 Nov 16:58 WIB: fallback, JANGAN minta scan QR, JANGAN
+  tampilan Telegram palsu, JANGAN kirim ulang. QR Telegram Web sudah basi,
+  Chromium mati.
+- Struktur (pola v5): kartu judul Iris 3,53 dtk (reuse card-title-iris.png)
+  + take 1 utuh 34,0 dtk + segmen FALLBACK 11,0 dtk + kartu akhir Iris
+  4,53 dtk (reuse card-end-iris.png) = 53,07 dtk bisu.
+- Segmen fallback = kartu overlay bukti record backend (digambar PIL,
+  evidence/iris-v6-fallback.png, BUKAN tampilan Telegram): /health ok ·
+  telegramIngest true · messages 53; item #53 Siluman skor 40/FYI;
+  in "Halo semuanya meeting hari senin jam 10 pagi"; out "Saya hadir jam
+  10:00." sent_mode telegram; sent_reply rows 4 (#1 demo-log, #50, #52,
+  #53); "No duplicate send for #53."; "The group view was not recorded."
+  Nilai dibaca dari SALINAN DB (/tmp/iris-v6-db-copy.sqlite) + /health
+  live — DB live tidak disentuh tulisannya.
+- Caption bawah 4 buah (pola v5, putih, angka asli): "0 urgent - 1 FYI -
+  1 noise" / "One FYI item - three drafts ready to send" / "Sending...
+  3 seconds to change your mind" / "Sent live to Siluman: 'Saya hadir
+  jam 10:00.'" — TIDAK ada klaim urgent.
+- Voiceover Inggris 14 klip (Helio avocado_v2:MAI_03 via tts speak):
+  judul, triage FYI, isi pesan, 3 draf, tap send, undo guard 3 dtk,
+  "Waiting out the three seconds.", "Sent. Live, to the Siluman group.",
+  "One tap. No typing on the glasses.", "The reply is in the group. The
+  proof is in the backend.", "The group view was not recorded. This
+  backend record proves the reply.", "One send. One record. No
+  duplicates.", end card. Jeda sunyi maks 1,38 dtk (silencedetect
+  -40dB, batas ~1,5 dtk). Jadwal dihitung dari batas audible tiap klip
+  (bukan batas file — ekor sunyi mp3 bikin jeda terukur membengkak;
+  3× rebuild sampai lolos). Klip "Sent" dijaga mulai 30,4 dtk supaya
+  kata itu jatuh pas layar Sent muncul (~31,5 dtk), bukan di tengah
+  layar Sending.
+- Hasil: `evidence/iris-demo-final-voiced-v6.mp4` — 1220x584 h264+aac,
+  15fps, 52,94 dtk, 718.165 byte, sha256
+  363fd00c9b6e52db958ecbf34737c460bf02395d5ba50fd3aff7b35317fc16fa
+  (bisu: `iris-demo-final-v6-silent.mp4`, 53,07 dtk,
+  sha256 ff1680e50ec28fb14adf9f56de4aad2899dc82681b8924db836085222da25ee3).
+- Verifikasi: ffprobe durasi/resolusi/audio OK; blackdetect 0 frame hitam;
+  53 frame sampel 1 fps — tidak ada frame hitam (luma rendah 3,3-13,3
+  itu latar hitam UI kacamata + teks hijau, BUKAN frame kosong; layar
+  Sending/Sent memang minim teks); 7 frame kunci dicek visual (judul
+  biru-putih, digest + caption, detail Draft 1/3, sending + hitung
+  mundur, Sent, fallback, akhir biru-putih). v5 TIDAK disentuh
+  (595.334 byte). DB live utuh sesudah rakit (53 pesan, sent_reply
+  cuma #1/#50/#52/#53). TIDAK ada pesan Telegram yang terkirim selama
+  perakitan. BELUM: upload YouTube, ganti link BUIDL, release baru —
+  dikerjakan parent.
+
+## 2026-11-29 — v1.5 Fase 3: polling recovery — SELESAI
+Perintah parent (rencana ChatGPT). Latar: 26 Nov poll loop backend sempat
+MACET ~4 menit (update ngendon walau backend nyala; restart yang menelan
+update itu).
+- Backend (`telegram.mjs`): single-flight guard (`pollOnce` kembalikan
+  null kalau satu poll sudah jalan; `pollLoop` idempotent — panggilan
+  kedua kembalikan promise loop yang sama, bukan loop kedua);
+  getUpdates long-poll tetap 25 dtk + HTTP abort 35 dtk
+  (`AbortSignal.timeout` — tidak ada lagi fetch yang gantung tanpa
+  batas); backoff error 3 dtk → 6 → 12 → 24 → 48, cap 60 dtk, reset
+  pas sukses; `stop()` buat loop berhenti sesudah poll yang sedang
+  jalan selesai; jeda 1 dtk sesudah poll kosong (pelindung: kalau API
+  jawab instan, loop tidak spin panas sampai event loop kelaparan —
+  ketemu pas tes pertama gantung 120 dtk); log JSON satu baris per
+  event (`poll_start`/`poll_ok`/`poll_error`/`poll_retry`/`poll_stop`),
+  poll kosong yang sukses diam.
+- Backend (`store.mjs`): tabel baru `telegram_state` (last_poll_at,
+  last_update_at, poll_errors, total_polls, total_updates, last_error)
+  + `processed_updates` (update_id yang sudah ditangani, prune ke
+  1.000 terakhir). Tiap update dicatat SESUDAH ditangani; redelivery
+  pas restart dilewati tapi offset tetap maju — tidak hilang, tidak
+  ganda. `scoring.mjs` TIDAK disentuh.
+- Backend (`server.mjs`): `/health` tambah `pollStatus` / `lastPollAt`
+  / `lastUpdateAt` / `pollErrors` — field lama (ok, telegramIngest,
+  readOnly, authMode, messages) tidak berubah; tanpa bot =
+  `pollStatus: 'disabled'`, waktu null. Env opsional
+  `TELEGLANCE_POLL_TIMEOUT_MS` / `_POLL_BACKOFF_BASE_MS` /
+  `_POLL_BACKOFF_MAX_MS` (default tetap 35.000 / 3.000 / 60.000).
+  Auth Fase 2 TIDAK berubah (Bearer session, /pairing-status, /link,
+  rate limit). Konstruktor bot terima `opts` (fetchImpl + timeout +
+  backoff) buat tes — server tidak pakai opts itu kecuali env di atas.
+- Tes: backend **50/50** (41 lama + 9 baru `test/polling.test.mjs`:
+  store state/ledger + prune, matematika backoff persis, idle sebelum
+  poll pertama, single-flight 2× pollOnce bersamaan = 1 fetch,
+  timeout → AbortError → pulih + simpan, error 2× → backoff terukur
+  ~50/~100 ms → pulih, stop() di tengah poll macet, restart redelivery
+  cuma simpan yang baru, /health di server temp); app **20/20**, tsc +
+  vite build bersih; regresi eval 26/26 + holdout 40/40 utuh.
+- E2E lawan backend TEMP (`/tmp/iris-e2e-polling.mjs`, DB temp, TANPA
+  token bot asli): **13/13 PASS** — (A) server temp + token bot PALSU
+  → /health `pollStatus: 'error'`, pollErrors 1, field lama utuh;
+  (B) poll macet (hang) → AbortError → poll berikut simpan 2 update →
+  restart + redelivery 2 update lama + 1 baru → cuma 1 baru yang
+  tersimpan (total 3, teks urut lengkap), lastPollAt pulih dari DB;
+  (C) DB live TIDAK BERUBAH (sha256 identik, /health live 53 pesan).
+- Migrasi diverifikasi di SALINAN DB live: server baru boot, 2 tabel
+  baru terbentuk, 53 pesan + sent_reply #52/#53 utuh.
+- DB LIVE TIDAK BERUBAH (sha256 `9e4f308e…` sebelum/sesudah, 53 pesan,
+  sent #52/#53 utuh). Backend live 8787 MASIH jalan kode lama —
+  restart + redeploy Railway adalah langkah parent. TIDAK ADA push
+  GitHub (perintah). .ehpk TIDAK di-pack ulang (app tidak berubah,
+  tetap 35.533 byte). TIDAK ADA pesan Telegram yang terkirim.
+- Jebakan baru: `AbortSignal.timeout` pakai timer unrefed — di skrip
+  standalone tanpa handle lain, Node bisa exit sebelum abort jalan;
+  di server produksi (HTTP listener hidup) tidak terjadi.

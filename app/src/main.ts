@@ -8,15 +8,22 @@ import {
 import { nextSelected, nextDraftIndex, voiceReplyAvailable, detailOptionCount, detailRowKind } from './nav'
 import { UndoGuard } from './undo'
 import { PcmRecorder, pcmToBase64 } from './audio'
+import { loadSessionToken, saveSessionToken, clearSessionToken, authHeaders, parsePairingStatus } from './session'
 
 // TeleGlance talks to the public demo backend on Railway (seed demo data
 // only, read-only — no real Telegram ingest, no real messages). In dev the
 // Vite proxy still serves /api from that same backend — see vite.config.ts
-// and app.json. The pairing token below is baked in BY DESIGN for this
-// demo instance: it holds only seed data, so the token in the public
-// .ehpk protects nothing real.
+// and app.json.
+//
+// Auth (v1.5 Fase 2): NO shared token is baked into this file any more.
+// Pairing mints one per-device session token (see renderPair): the app
+// shows a 6-digit code, the user sends /link <code> to the Telegram bot,
+// the app polls /pairing-status until the token arrives, then stores it
+// in localStorage and sends it as `Authorization: Bearer` on every
+// backend fetch. On the bot-less public demo the pair page offers a
+// tap-to-link instead (there is no bot to send /link to); that path only
+// ever unlocks seed data, and the session is still per-device.
 const BACKEND_URL = 'https://teleglance-production.up.railway.app'
-const PAIRING_TOKEN = 'ade9758e9f568b17c217c3f785db388130308ca409e7df5a754525ea8926effe'
 
 // Rendering strategy: ONE startup page with three text containers
 // (header / main / action), updated in place via textContainerUpgrade —
@@ -75,11 +82,29 @@ const bridge = await waitForEvenAppBridge()
 
 let digest: Digest = FALLBACK
 let offline = false
+let needsPairing = false
+let sessionToken: string | null = null
+try {
+  sessionToken = loadSessionToken(globalThis.localStorage ?? null)
+} catch {
+  sessionToken = null
+}
 let page: 'digest' | 'detail' | 'sent' | 'pair' | 'voice' | 'sending' = 'digest'
 let selected = 0
 let draftIndex = 0
 let statusLine = ''
 let pairCode = ''
+let pairSecret = ''
+let pairState: 'loading' | 'code' | 'linked' | 'expired' | 'error' = 'loading'
+let pairDemoMode = false
+let pairPollTimer: ReturnType<typeof setInterval> | null = null
+
+function stopPairPoll() {
+  if (pairPollTimer !== null) {
+    clearInterval(pairPollTimer)
+    pairPollTimer = null
+  }
+}
 
 // Undo guard: after the user picks SEND, the app holds the send for 3 s
 // ("Sending… tap to undo") and only then fires the /send request once.
@@ -145,13 +170,24 @@ async function doSend(pending: PendingSend) {
   const body = pending.kind === 'draft'
     ? { itemId: pending.itemId, draftIndex: pending.draftIndex }
     : { itemId: pending.itemId, text: pending.text }
+  // Idempotency: a fresh requestId per send, so a retried POST can never
+  // double-post (the server answers 409 on a replay — which means the
+  // send already happened, so it counts as sent).
+  const requestId = typeof crypto?.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.floor(Math.random() * 1e9)}`
   try {
     const res = await fetch(`${BACKEND_URL}/send`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-pairing-token': PAIRING_TOKEN },
-      body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json', ...authHeaders(sessionToken) },
+      body: JSON.stringify({ ...body, requestId }),
     })
     const data = await res.json()
+    if (res.status === 409 && data.duplicate) {
+      statusLine = `Already sent: "${pending.text}"`
+      await renderSent(true)
+      return
+    }
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`)
     statusLine = data.mode === 'telegram'
       ? `To ${data.chatTitle}: "${data.text}"`
@@ -186,10 +222,12 @@ async function upgrade(id: number, name: string, content: string) {
 
 async function renderDigest() {
   page = 'digest'
+  stopPairPoll()
   draftIndex = 0
   const c = digest.counts
   const header = `${digest.generatedAtLabel} · ${c.chats} chats · ${c.urgent} urgent · ${c.fyi} FYI · ${c.noise} noise`
     + (offline ? '\n(backend offline — demo data)' : '')
+    + (needsPairing ? '\n(not paired — open [Pair this app])' : '')
   const lines = digest.items.map((i, idx) =>
     `${idx === selected ? '>' : ' '} ${bucketTag(i.bucket)} ${i.line}`)
   if (digest.items.length === 0) {
@@ -206,21 +244,123 @@ async function renderDigest() {
 
 async function renderPair() {
   page = 'pair'
+  stopPairPoll()
+  pairState = 'loading'
+  pairCode = ''
+  pairSecret = ''
+  await upgrade(1, 'header', 'Pair TeleGlance')
+  await upgrade(2, 'main', 'Getting a pairing code…')
+  await upgrade(3, 'action', '2xTap: back')
   try {
     const ctrl = new AbortController()
     const timer = setTimeout(() => ctrl.abort(), 4000)
     const res = await fetch(`${BACKEND_URL}/pairing-code`, { signal: ctrl.signal })
     clearTimeout(timer)
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    pairCode = ((await res.json()) as { code: string }).code
+    const data = (await res.json()) as { code: string; pollingSecret: string }
+    pairCode = data.code
+    pairSecret = data.pollingSecret
+    pairState = 'code'
+    // Demo detection: a backend with no Telegram bot (the public
+    // seed-only Railway demo) cannot receive /link, so the pair page
+    // offers a tap-to-link instead. Best-effort — a failed health
+    // fetch just means the normal Telegram path is shown.
+    try {
+      const health = await (await fetch(`${BACKEND_URL}/health`)).json() as { telegramIngest?: boolean }
+      pairDemoMode = health.telegramIngest === false
+    } catch {
+      pairDemoMode = false
+    }
+    await renderPairBody()
+    // Poll until the user sends /link <code> to the bot (or taps LINK
+    // DEMO on a bot-less backend). 2 s interval; stops on link, expiry,
+    // or leaving this page.
+    pairPollTimer = setInterval(() => { void pollPairingStatus() }, 2000)
   } catch {
-    pairCode = ''
+    pairState = 'error'
+    await renderPairBody()
   }
-  await upgrade(1, 'header', 'Pair TeleGlance')
-  await upgrade(2, 'main', pairCode
-    ? `Your code: ${pairCode}\nSend to the TeleGlance bot\nin Telegram:\n/link ${pairCode}\nExpires in 10 minutes.`
-    : 'Could not reach the backend.\nCheck it is running, then try again.')
-  await upgrade(3, 'action', '2xTap: back')
+}
+
+async function renderPairBody() {
+  if (page !== 'pair') return
+  if (pairState === 'code') {
+    await upgrade(2, 'main', pairCode
+      ? `Your code: ${pairCode}\nSend to the TeleGlance bot\nin Telegram:\n/link ${pairCode}\nExpires in 10 minutes.`
+        + (pairDemoMode ? '\n\nDemo backend — no bot here.\nTap: LINK DEMO SESSION' : '')
+      : 'Could not reach the backend.\nCheck it is running, then try again.')
+    await upgrade(3, 'action', pairDemoMode ? 'Tap: link demo · 2xTap: back' : '2xTap: back')
+  } else if (pairState === 'expired') {
+    await upgrade(2, 'main', 'Code expired.\nTap to get a new code.')
+    await upgrade(3, 'action', 'Tap: new code · 2xTap: back')
+  } else if (pairState === 'error') {
+    await upgrade(2, 'main', 'Could not reach the backend.\nCheck it is running, then try again.')
+    await upgrade(3, 'action', 'Tap: retry · 2xTap: back')
+  } else if (pairState === 'linked') {
+    await upgrade(2, 'main', 'Paired ✓\nLoading your digest…')
+    await upgrade(3, 'action', '')
+  }
+}
+
+async function pollPairingStatus() {
+  if (page !== 'pair' || !pairSecret) return
+  try {
+    const res = await fetch(`${BACKEND_URL}/pairing-status?secret=${encodeURIComponent(pairSecret)}`)
+    if (res.status === 404) {
+      // Unknown attempt (server restarted?): stop polling, offer retry.
+      stopPairPoll()
+      pairState = 'error'
+      await renderPairBody()
+      return
+    }
+    if (!res.ok) return // transient: keep polling until the code expires
+    const status = parsePairingStatus(await res.json())
+    if (!status) return
+    if (status.status === 'expired') {
+      stopPairPoll()
+      pairState = 'expired'
+      await renderPairBody()
+    } else if (status.status === 'linked') {
+      if (!status.sessionToken) {
+        // Token already delivered once (e.g. app restarted mid-pair):
+        // this attempt is spent — get a fresh code.
+        stopPairPoll()
+        pairState = 'expired'
+        await renderPairBody()
+        return
+      }
+      stopPairPoll()
+      sessionToken = status.sessionToken
+      try { saveSessionToken(globalThis.localStorage ?? null, sessionToken) } catch { /* see session.ts */ }
+      needsPairing = false
+      pairState = 'linked'
+      await renderPairBody()
+      await loadDigest()
+      await renderDigest()
+    }
+    // 'pending': keep waiting.
+  } catch {
+    // Transient network error: keep polling until the code expires.
+  }
+}
+
+// Demo-only: on a bot-less backend the app completes the link itself.
+// The server refuses this whenever a Telegram bot is configured, so it
+// can never mint a session for the real backend.
+async function demoLink() {
+  if (!pairCode) return
+  try {
+    const res = await fetch(`${BACKEND_URL}/link`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: pairCode }),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    // The poll loop picks the session token up from /pairing-status.
+  } catch {
+    pairState = 'error'
+    await renderPairBody()
+  }
 }
 
 // Writes to a real chat are a deliberate two-step: the chat starts with
@@ -306,7 +446,7 @@ async function finishVoiceReply() {
     const item = digest.items[selected]
     const res = await fetch(`${BACKEND_URL}/stt`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-pairing-token': PAIRING_TOKEN },
+      headers: { 'content-type': 'application/json', ...authHeaders(sessionToken) },
       body: JSON.stringify({ audio: pcmToBase64(pcm), itemId: item?.id }),
       signal: ctrl.signal,
     })
@@ -343,7 +483,7 @@ async function enableWrites() {
   try {
     const res = await fetch(`${BACKEND_URL}/chats/write`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-pairing-token': PAIRING_TOKEN },
+      headers: { 'content-type': 'application/json', ...authHeaders(sessionToken) },
       body: JSON.stringify({ chatId: item.chatId, enabled: true }),
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -371,13 +511,22 @@ async function loadDigest() {
     const res = await fetch(`${BACKEND_URL}/digest`, {
       signal: ctrl.signal,
       // /digest is auth-gated since the public-host hardening: the app
-      // sends the same pairing token it uses on the write endpoints.
-      headers: { 'x-pairing-token': PAIRING_TOKEN },
+      // sends its per-device session token (see app/src/session.ts).
+      // No token yet (or a revoked one) -> 401 -> needsPairing, and the
+      // [Pair this app] row is the way in.
+      headers: { ...authHeaders(sessionToken) },
     })
     clearTimeout(timer)
+    if (res.status === 401) {
+      needsPairing = true
+      sessionToken = null
+      try { clearSessionToken(globalThis.localStorage ?? null) } catch { /* see session.ts */ }
+      throw new Error('HTTP 401')
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     digest = (await res.json()) as Digest
     offline = false
+    needsPairing = false
   } catch {
     digest = FALLBACK
     offline = true
@@ -396,14 +545,14 @@ async function sendSelected() {
 
 // Mark-as-done: local triage only — POST /done, then reload the digest
 // (the item is gone from it). Nothing is posted to Telegram, so there is
-// no write gate here; the endpoint still needs the pairing token.
+// no write gate here; the endpoint still needs the session token.
 async function markDone() {
   const item = digest.items[selected]
   if (!item) return
   try {
     const res = await fetch(`${BACKEND_URL}/done`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-pairing-token': PAIRING_TOKEN },
+      headers: { 'content-type': 'application/json', ...authHeaders(sessionToken) },
       body: JSON.stringify({ itemId: item.id }),
     })
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -558,6 +707,13 @@ const unsubscribe = bridge.onEvenHubEvent(async event => {
     if (page === 'digest') {
       if (selected === digest.items.length) await renderPair()
       else await renderDetail()
+    }
+    else if (page === 'pair') {
+      // Demo backend: tap links the demo session (polling then picks up
+      // the token). Expired/error: tap fetches a fresh code.
+      if (pairDemoMode && pairState === 'code') await demoLink()
+      else if (pairState === 'expired' || pairState === 'error') await renderPair()
+      // loading/linked: taps ignored.
     }
     else if (page === 'sending') {
       // A tap inside the 3 s window cancels the send — nothing is posted.
